@@ -1,0 +1,34 @@
+# ── Python ────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ── Virtual environment ───────────────────
+.venv/
+venv/
+
+# ── Local data (never publish) ────────────
+database/
+models/
+*.db
+*.db-wal
+*.db-shm
+*.pkl
+
+# ── IDE ───────────────────────────────────
+.vscode/
+.idea/
+
+# ── Dev-only scripts (kept locally) ───────
+test.py
+dbtest.py
+train.py
+test/
+timelog
+project-log.md
+
+# ── Debug artifacts ───────────────────────
+Figure_*.png
+image.png
+image-1.png

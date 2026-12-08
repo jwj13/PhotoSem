@@ -1,0 +1,12 @@
+torch
+transformers>=5
+Pillow
+numpy
+scipy
+scikit-learn
+hdbscan
+umap-learn
+PySide6
+babel
+tqdm
+joblib
