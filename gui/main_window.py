@@ -39,7 +39,7 @@ class MainWindow(QMainWindow):
 
         self.image_viewer=viewer.ImageViewer()
 
-        # ------- centra：split left and right -------
+        #  centra：split left and right 
         splitter = QSplitter(Qt.Horizontal)
         splitter.setObjectName("main_split")
         splitter.setChildrenCollapsible(False)
@@ -47,10 +47,10 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(1, 1) 
         self.setCentralWidget(splitter)
 
-        # ------- left sidebar -------
+        #  left sidebar 
         sidebar = QWidget()
         sidebar.setMaximumWidth(280)
-        sidebar.setObjectName("sidebar")  # 左侧不会越拖越宽
+        sidebar.setObjectName("sidebar") 
         left = QVBoxLayout(sidebar)
         left.setContentsMargins(12, 12, 12, 12)
         #self.tr()
@@ -82,7 +82,7 @@ class MainWindow(QMainWindow):
 
 
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("搜索：海边、猫、食物…")
+        self.search_edit.setPlaceholderText(self.tr("search: enter keywords"))
         self.result_list = QListWidget()
         # self.result_list.itemDoubleClicked.connect(self._open_search_item)
         self.result_list.setViewMode(QListView.ViewMode.IconMode)
@@ -91,8 +91,8 @@ class MainWindow(QMainWindow):
         self.result_list.setResizeMode(QListView.ResizeMode.Adjust)
         self.result_list.setMovement(QListView.Movement.Static)
         self.result_list.setUniformItemSizes(True)
-        self.result_list.setObjectName("photo_grid")     # 复用网格样式（hover 蓝边）
-        self.search_edit.setObjectName("search_edit")    # 命中 #search_edit 的大内边距
+        self.result_list.setObjectName("photo_grid")     
+        self.search_edit.setObjectName("search_edit")    
 
 
         self.search_timer = QTimer(self)
@@ -106,7 +106,7 @@ class MainWindow(QMainWindow):
         self._search_loader = None
 
 
-        # ------- right stack page -------
+        #  right stack page 
         self.stack = QStackedWidget()
         page0 = QWidget()
         layout0 = QVBoxLayout(page0)
@@ -127,10 +127,10 @@ class MainWindow(QMainWindow):
 
         splitter.addWidget(self.stack)
 
-        # ------- signal for left button change right page -------
+        #  signal for left button change right page 
         self.list_func.currentRowChanged.connect(self._jump_to_stack)
 
-        # ------- status bar -------
+        # status bar 
         self.statusBar().showMessage(self.tr("Ready."))
         # progress bar to show anaysis %
         self.progress = QProgressBar()
@@ -141,10 +141,10 @@ class MainWindow(QMainWindow):
         self.list_func.setCurrentRow(0)
         self.btn_set.clicked.connect(self.open_path_manager)
 
-        # __init__ 末尾
+       
         self._warmup = workers.WarmupWorker()
         self._warmup.done.connect(lambda m: self.statusBar().showMessage(m))
-        QTimer.singleShot(0, self._warmup.start)      # 让窗口先画出来
+        QTimer.singleShot(0, self._warmup.start)      
 
         
 
@@ -434,11 +434,11 @@ class MainWindow(QMainWindow):
         w = workers.SearchWorker(text, self._gen,size=120)
         w.done.connect(self._on_search_done)
         w.failed.connect(lambda m: self.statusBar().showMessage(m))
-        self._search_worker = w          # ← 保住引用
+        self._search_worker = w          
         w.start()
 
     def _on_search_done(self, gen, paths, scores):
-        if gen != self._gen:             # ← 旧结果，丢掉
+        if gen != self._gen:            
             return
         self._fill_result_list(paths, scores)
 
@@ -448,7 +448,7 @@ class MainWindow(QMainWindow):
         for p, s in zip(paths, scores):
             item = QListWidgetItem(self.loading_icon, "")
             item.setData(Qt.UserRole, p)
-            item.setToolTip(f"{os.path.basename(p)}\n相似度 {s:.3f}")
+            item.setToolTip(f"{os.path.basename(p)}\nSimilarity {s:.3f}")
             self.result_list.addItem(item)
         self.result_list.itemClicked.connect(self.on_list_item_clicked)
         self.result_list.paths=paths
@@ -458,7 +458,7 @@ class MainWindow(QMainWindow):
         old = self._search_loader
         if old is not None:
             old.requestInterruption()
-            old.finished.connect(old.deleteLater)     # 让它自己收尾，不当场销毁
+            old.finished.connect(old.deleteLater)     
         loader = workers.ThumbLoader(f"search:{gen}", paths)
         loader.thumb_ready.connect(self._on_search_thumb)
         loader.finished.connect(lambda l=loader: self._on_loader_done(l))
@@ -470,7 +470,7 @@ class MainWindow(QMainWindow):
             self._search_loader = None
 
     def _on_search_thumb(self, key, index, img):
-        if key != f"search:{self._gen}":        # 旧批次的缩略图，丢掉
+        if key != f"search:{self._gen}":       
             return
         if img is None or img.isNull() or index >= self.result_list.count():
             return
