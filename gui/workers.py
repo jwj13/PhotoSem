@@ -72,9 +72,9 @@ class ThumbLoader(QThread):
         self.seg_done=None
     def run(self):
         for i,path in enumerate(self.paths):
-            img=self._load(path,self.side)
             if self.isInterruptionRequested():
                 break
+            img=self._load(path,self.side)
             self.thumb_ready.emit(self.key,i,img)
             QThread.msleep(2)
         self.batch_finished.emit(self.key)
@@ -114,9 +114,12 @@ class SearchWorker(QThread):
 
     def run(self):
         try:
+            s=time.time()
             hits = photo_controller.search_by_text(self.text, k=self.size)
             paths = photo_controller.hash_to_path([h for h, _ in hits])
             self.done.emit(self.gen, paths, [s for _, s in hits])
+            e=time.time()
+            print(f"SearchWorker done in {(e-s)*1000:.2f}ms")
         except Exception as e:
             self.failed.emit(str(e))
 
@@ -128,6 +131,6 @@ class WarmupWorker(QThread):
         try:
             photo_controller._search_matrix()      # 34 MB 特征
             photo_controller.extractor.clip         # 触发 CLIP 加载
-            self.done.emit("搜索就绪")
+            self.done.emit(self.tr("Search index ready"))
         except Exception as e:
-            self.done.emit(f"预热失败: {e}")
+            self.done.emit(self.tr("Warmup failed: {0}").format(e))

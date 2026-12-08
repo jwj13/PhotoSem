@@ -93,6 +93,7 @@ class MainWindow(QMainWindow):
         self.result_list.setUniformItemSizes(True)
         self.result_list.setObjectName("photo_grid")     
         self.search_edit.setObjectName("search_edit")    
+        self.result_list.itemClicked.connect(self.on_list_item_clicked)
 
 
         self.search_timer = QTimer(self)
@@ -104,6 +105,7 @@ class MainWindow(QMainWindow):
         self._gen = 0
         self._search_worker = None
         self._search_loader = None
+        self._retired = set()      # QThreads kept alive until they really finish
 
 
         #  right stack page 
@@ -119,7 +121,8 @@ class MainWindow(QMainWindow):
                 lay.addWidget(self.search_edit)
                 lay.addWidget(self.result_list, 1)
             else:
-                lay.addWidget(QLabel(text))
+                if i not in [0, 2]:                          # Auto grouping and Similar photos have their own pages
+                    lay.addWidget(QLabel(text+self.tr(" function is not yet implemented."),alignment=Qt.AlignmentFlag.AlignCenter))
                 lay.addStretch(1)
             
             self.stack.addWidget(page)
@@ -281,7 +284,8 @@ class MainWindow(QMainWindow):
         self.progress.hide()
         self.btn_run.setEnabled(True)
         self.statusBar().showMessage(self.tr("Ready."))
-        self.worker.deleteLater()
+        if self.worker is not None:
+            self._retire(self.worker)
         self.worker = None
 
         
@@ -426,11 +430,31 @@ class MainWindow(QMainWindow):
         self.image_viewer.open_images(paths,index)
         self.image_viewer.show()
 
+    def _retire(self, thread):
+        """Keep a reference to a QThread until it has actually stopped.
+
+        Dropping the last Python reference to a still-running QThread makes
+        Qt destroy the C++ object while the thread is alive, which aborts the
+        process with "QThread: Destroyed while thread is still running".
+        """
+        if not thread.isRunning():
+            thread.deleteLater()
+            return
+        self._retired.add(thread)
+        thread.finished.connect(lambda t=thread: self._forget(t))
+
+    def _forget(self, thread):
+        self._retired.discard(thread)
+        thread.deleteLater()
+
     def _do_search(self):
         text = self.search_edit.text().strip()
         if not text:
             return
         self._gen += 1
+        old = self._search_worker
+        if old is not None:
+            self._retire(old)          # stop + keep alive until finished
         w = workers.SearchWorker(text, self._gen,size=120)
         w.done.connect(self._on_search_done)
         w.failed.connect(lambda m: self.statusBar().showMessage(m))
@@ -450,7 +474,7 @@ class MainWindow(QMainWindow):
             item.setData(Qt.UserRole, p)
             item.setToolTip(f"{os.path.basename(p)}\nSimilarity {s:.3f}")
             self.result_list.addItem(item)
-        self.result_list.itemClicked.connect(self.on_list_item_clicked)
+        
         self.result_list.paths=paths
             
         self._start_search_thumbs(paths, self._gen)
@@ -458,7 +482,7 @@ class MainWindow(QMainWindow):
         old = self._search_loader
         if old is not None:
             old.requestInterruption()
-            old.finished.connect(old.deleteLater)     
+            self._retire(old)
         loader = workers.ThumbLoader(f"search:{gen}", paths)
         loader.thumb_ready.connect(self._on_search_thumb)
         loader.finished.connect(lambda l=loader: self._on_loader_done(l))
@@ -521,11 +545,28 @@ class MainWindow(QMainWindow):
     def _on_thumb_done(self,loader,key):
         if self.loaders.get(key) is loader:
             del self.loaders[key]
-        loader.deleteLater() 
+        self._retire(loader)
 
     def _cancel_loader(self, key):
 
         loader = self.loaders.pop(key, None)
         if loader is not None:
             loader.requestInterruption()
+            self._retire(loader)
+
+    def closeEvent(self, event):
+        """Stop every worker before the widgets (and their threads) go away."""
+        threads = [self._search_worker, self._search_loader,
+                   getattr(self, "worker", None)]
+        threads += list(self._retired)
+        threads += list(self.loaders.values())
+
+        for t in threads:
+            if t is not None:
+                t.requestInterruption()
+        for t in threads:
+            if t is not None and t.isRunning():
+                t.wait(3000)
+
+        super().closeEvent(event)
    

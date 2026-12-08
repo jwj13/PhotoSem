@@ -8,8 +8,8 @@ Chinese text-to-image search. Everything runs locally — no upload, no cloud.
 - **Auto grouping** — clusters visually similar photos without labels or a
   preset number of categories. Every run is a full rebuild, so adding photos
   simply re-partitions the library.
-- **Text search** — query the library in Chinese, e.g. `海边日落` or `猫`,
-  and get ranked results in a few milliseconds.
+- **Text search** — query the library in Chinese/English, e.g. `海边日落` or `Cat`,
+  and get ranked results in a 30-40 milliseconds.
 - **Incremental indexing** — files are content-addressed, so only new or
   changed photos are ever hashed or embedded again.
 

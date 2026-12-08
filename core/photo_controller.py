@@ -388,9 +388,11 @@ def run_clustering( paths,force=False,progress_callback=None, cancel_callback=No
 
     time=db_manager.update_run_time()
     return labels,time
+_search = {"hashes": None, "M": None}
 
 def analyze(paths, progress_callback=None, cancel_callback=None):
     progress = progress_callback or (lambda *a: None)
+    _search["M"] = None
     db_manager.init_db()          # 空库第一次运行时建表
     db_manager.sync_files(paths)  # 新文件入池；变了的把 hash 置空
     return run_clustering(paths, progress_callback=progress,
@@ -403,7 +405,6 @@ def initialize_database():
     db_manager.init_db()
 
 
-_search = {"hashes": None, "M": None}
 def _search_matrix():
     if _search["hashes"] is None or _search["M"] is None:
         _search["hashes"], _search["M"] = db_manager.get_all_search_feature()
