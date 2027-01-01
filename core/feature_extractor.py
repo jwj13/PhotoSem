@@ -131,4 +131,6 @@ class FeatureEngine:
 
     def text_feature(self, s):
         return self.clip.text(s)
+    def text_features(self, s):
+            return [self.clip.text(p) for p in s]
 

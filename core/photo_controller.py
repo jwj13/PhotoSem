@@ -238,7 +238,7 @@ KINDS = ("cluster", "search")
 from io import BytesIO
 from PIL import Image
 import hashlib 
-def decode_bytes(raw, side=256):
+def decode_bytes(raw, side=256): 
     im = Image.open(BytesIO(raw))
     im.draft("RGB", (side, side))      # ✓ 对 BytesIO 一样生效
     return im.convert("RGB")
@@ -260,7 +260,7 @@ def run_indexing(paths,progress_callback=None,cancel_callback=None):
     if n == 0:
         return None
 
-    hashes = db_manager.get_hashlist_from_paths(paths)     # 长度 n，缺的是 None
+    hashes = db_manager.get_hashs_from_paths(paths)     # 长度 n，缺的是 None
 
     # ───── 阶段 A：有 hash 的 ─────
     known = [i for i in range(n) if hashes[i] is not None]
@@ -338,7 +338,9 @@ def run_indexing(paths,progress_callback=None,cancel_callback=None):
 
     return hashes,{k: db_manager.get_feature(hashes, k) for k in KINDS}
 
-def run_clustering( paths,force=False,progress_callback=None, cancel_callback=None):
+from core.clustering_registry import METHODS
+
+def run_clustering( paths,method_id="clip_coarse_dino_fine",progress_callback=None, cancel_callback=None):
     progress = progress_callback or (lambda *a: None)
     cancel   = cancel_callback   or (lambda: False)
     BATCH = 64
@@ -346,57 +348,23 @@ def run_clustering( paths,force=False,progress_callback=None, cancel_callback=No
     if res is None:
         return None, None
     hashes, feats = res
-    X = feats["cluster"]
-    if X is None or X.shape[1] == 0:
-        progress(100, "No features")
+    
+    if method_id not in METHODS:
+        progress(100, f"Unknown clustering method: {method_id}")
         return None, None
-    ok = ~np.isnan(X).any(axis=1)
+    
+    return METHODS[method_id](hashes, feats, progress_callback=progress, cancel_callback=cancel)
 
-    if sum(ok) <= 10:
-            progress(0,"Too few images to cluster")
-            return None, None
-    h_ok = [h for h, k in zip(hashes, ok) if k]
-    X_ok = X[ok]
-    uniq_hashes, first = np.unique(h_ok, return_index=True)
-    Xu = X_ok[first]
-
-    n = len(Xu)
-
-    n_components=16
-    n_neighbors = max(15, min(150, int(n ** 0.5)))
-    min_dist=0.0
-    min_cluster_size = max(5, min(200, int(n ** 0.4)))    # 12k -> 110, 1.2k -> 35
-    min_samples =  max(1, int(n / 3000))
-
-
-    #  progress(5, "Computing image hashes")
-   
-    progress(75, "Performing UMAP dimensionality reduction")
-    lowdim, _ = dim_reducer.UMAP_reduce_dim(
-            Xu, n_components=10, n_neighbors=30, min_dist=0.0
-        )
-    progress(90, "Clustering with HDBSCAN")
-    labels_u, model = cluster.HDBSCAN_cluster(
-        lowdim, min_cluster_size=min_cluster_size,
-        min_samples=min_samples, cluster_selection_epsilon=0)
-
-    label_of = dict(zip(uniq_hashes, labels_u))
-    labels = np.array([label_of.get(h, -2) for h in hashes], dtype=np.int32)
-
-    progress(95, "Saving results")
-    db_manager.save_labels(hashes,labels,fit_run=True)
-
-    time=db_manager.update_run_time()
-    return labels,time
 _search = {"hashes": None, "M": None}
 
 def analyze(paths, progress_callback=None, cancel_callback=None):
     progress = progress_callback or (lambda *a: None)
+    cancel   = cancel_callback   or (lambda: False)
     _search["M"] = None
     db_manager.init_db()          # 空库第一次运行时建表
     db_manager.sync_files(paths)  # 新文件入池；变了的把 hash 置空
     return run_clustering(paths, progress_callback=progress,
-                          cancel_callback=cancel_callback)
+                          cancel_callback=cancel)
 def sync_files_to_db(paths,progress_callback=None,cancel_callback=None):
     db_manager.prune_files()
     db_manager.sync_files(paths)

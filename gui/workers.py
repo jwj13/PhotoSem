@@ -36,6 +36,7 @@ class ClusterWorker(QThread):
             if photo_paths:
                 self.result_ready.emit(np.array(photo_paths), labels,f1_tiem)
             return
+        
         t1 = time.time()
         def progress_cb(percent: int, msg: str,*args):
             text=self.msg_map.get(msg,msg)

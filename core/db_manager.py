@@ -41,11 +41,11 @@ def check_dim(model_name):
 def create_contents(conn):
     conn.execute('''
     CREATE TABLE IF NOT EXISTS contents (
-        exact_hash TEXT PRIMARY KEY,        -- SHA-256 唯一（去重钥匙）
-        cluster_feature BLOB,                     -- 存二进制特征向量
-        search_feature BLOB,
-        label integer NOT NULL default  -2, 
-        run_id integer NOT NULL default -1
+        exact_hash TEXT PRIMARY KEY,        -- SHA-256 唯一
+        cluster_feature BLOB,               -- 存聚类特征向量
+        search_feature BLOB,                -- 存搜索特征向量
+        label integer NOT NULL default  -2, -- 聚类标签，-2表示未聚类，-1表示噪声点，>=0表示聚类标签
+        run_id integer NOT NULL default -1  -- 聚类运行的 ID，-1 表示未聚类
     )
     ''')
     # conn.execute("create index if not exists idx_contents_id_path on contents(id, path);")
@@ -54,7 +54,7 @@ def create_files(conn):
 
         conn.execute('''
         CREATE TABLE IF NOT EXISTS files (
-            id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            id       INTEGER PRIMARY KEY AUTOINCREMENT, 
             path     TEXT UNIQUE NOT NULL,
             size     INTEGER NOT NULL DEFAULT 0,
             mtime_ns INTEGER NOT NULL DEFAULT 0,
@@ -354,7 +354,7 @@ def prune_files():
             conn.execute(f"DELETE FROM files WHERE path IN ({placeholders})", missing_paths)
         return len(missing_paths)
 
-def get_hashlist_from_paths(paths):
+def get_hashs_from_paths(paths):
     """根据路径列表获取对应的 hash 列表"""
     with sqlite3.connect(DB_PATH) as conn:
         placeholders = ','.join(['?'] * len(paths))
